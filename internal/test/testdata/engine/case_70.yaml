@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=../.jsonschema/EngineTestCase.schema.json
+---
+description: "An ALLOW in a scope below a REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS scope decides without the parent scopes, resolved with lenient scope search"
+
+config:
+  lenientScopeSearch:
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+    - true
+
+inputs: &inputs
+  - requestId: team_match
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - reader
+      attr:
+        team: t1
+    resource:
+      kind: consent_chain
+      scope: chain.team.missing
+      id: c1
+      attr:
+        team: "t1"
+        approved: false
+  - requestId: approved
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - reader
+      attr:
+        team: t1
+    resource:
+      kind: consent_chain
+      scope: chain.team.missing
+      id: c2
+      attr:
+        team: "t2"
+        approved: true
+  - requestId: neither
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - reader
+      attr:
+        team: t1
+    resource:
+      kind: consent_chain
+      scope: chain.team.missing
+      id: c3
+      attr:
+        team: "t2"
+        approved: false
+
+wantOutputs: &outputs
+  - requestId: team_match
+    resourceId: c1
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.consent_chain.vdefault/chain.team
+        scope: chain.team
+  - requestId: approved
+    resourceId: c2
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.consent_chain.vdefault/chain.team
+  - requestId: neither
+    resourceId: c3
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.consent_chain.vdefault/chain.team
+
+wantDecisionLogs:
+  - checkResources:
+      inputs: *inputs
+      outputs: *outputs
+    auditTrail:
+      effectivePolicies:
+        resource.consent_chain.vdefault:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_32.yaml
+        resource.consent_chain.vdefault/chain:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_32_chain.yaml
+        resource.consent_chain.vdefault/chain.team:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_32_chain.team.yaml
+    policySource:
+      disk: {}

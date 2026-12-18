@@ -214,7 +214,6 @@ policyTypesLoop:
 			var roleAllowNode *planner.QpN
 			var roleDenyNode *planner.QpN
 			var roleDenyRolePolicyNode *planner.QpN
-			var pendingAllow bool
 			var childOverrideAllow *planner.QpN
 
 			rolesIncludingParents := rt.idx.AddParentRoles(p.resourceVersion, p.parentRolesScope, []string{role})
@@ -381,21 +380,11 @@ policyTypesLoop:
 				roleDenyNode = addNode(roleDenyNode, scopeDenyNode, planner.MkOrNode)
 				roleDenyRolePolicyNode = addNode(roleDenyRolePolicyNode, scopeDenyRolePolicyNode, planner.MkOrNode)
 
-				if scopeAllowNode != nil { //nolint:nestif
-					if roleAllowNode == nil {
-						roleAllowNode = scopeAllowNode
-					} else {
-						if pendingAllow {
-							roleAllowNode = planner.MkAndNode([]*planner.QpN{roleAllowNode, scopeAllowNode})
-							pendingAllow = false
-						} else {
-							roleAllowNode = planner.MkOrNode([]*planner.QpN{roleAllowNode, scopeAllowNode})
-						}
-					}
-
-					if rt.GetScopeScopePermissions(scope) == policyv1.ScopePermissions_SCOPE_PERMISSIONS_REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS {
-						pendingAllow = true
-					}
+				// An ALLOW in a REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS scope never decides the outcome: its conditions are
+				// compiled into DENY rules and the decision is left to the parent scopes.
+				if scopeAllowNode != nil &&
+					rt.GetScopeScopePermissions(scope) != policyv1.ScopePermissions_SCOPE_PERMISSIONS_REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS {
+					roleAllowNode = addNode(roleAllowNode, scopeAllowNode, planner.MkOrNode)
 				}
 
 				if (scopeDenyNode != nil || scopeDenyRolePolicyNode != nil || scopeAllowNode != nil) &&
@@ -407,12 +396,6 @@ policyTypesLoop:
 					rt.GetScopeScopePermissions(scope) == policyv1.ScopePermissions_SCOPE_PERMISSIONS_OVERRIDE_PARENT {
 					childOverrideAllow = addNode(childOverrideAllow, scopeAllowNode, planner.MkOrNode)
 				}
-			}
-
-			// only an ALLOW from a scope with ScopePermissions_SCOPE_PERMISSIONS_REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS exists with no
-			// matching rules in the parent scopes, therefore null the node
-			if pendingAllow {
-				roleAllowNode = nil
 			}
 
 			// Const DENY overrides any ALLOW in the same role. Check both deny types.

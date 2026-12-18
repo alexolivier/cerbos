@@ -1,0 +1,3 @@
+type:fix
+Fix query plans for scopes below a scope that requires parental consent for allows
+`PlanResources` could return a stricter filter than the decisions made by `CheckResources` when a scope with `SCOPE_PERMISSIONS_REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS` sat between the requested scope and the root scope. An `EFFECT_ALLOW` that `CheckResources` accepted in the requested scope was also made to depend on the `EFFECT_ALLOW` rules of the parent scopes, so resources it allowed were left out of the plan.

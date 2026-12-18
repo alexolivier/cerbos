@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../.jsonschema/QueryPlannerTestSuite.schema.json
+---
+description: An ALLOW in a scope below a REQUIRE_PARENTAL_CONSENT_FOR_ALLOWS scope decides without the parent scopes, resolved with lenient scope search
+
+config:
+  lenientScopeSearch:
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+    - true
+
+principal:
+  id: u1
+  policyVersion: default
+  roles:
+    - reader
+  attr:
+    team: t1
+
+tests:
+  - resource:
+      kind: consent_chain
+      scope: chain.team.missing
+      policyVersion: default
+    action: read
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.team
+                    - value: t1
+              - variable: request.resource.attr.approved
+      matchedScopes:
+        read: ""
