@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../../schema/jsonschema/cerbos/policy/v1/Policy.schema.json
+---
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: "default"
+  resource: "role_scoped_deny_override"
+  scope: "override"
+  scopePermissions: SCOPE_PERMISSIONS_OVERRIDE_PARENT
+  rules:
+    - actions: ["read"]
+      effect: EFFECT_ALLOW
+      roles: ["role_a"]
+      condition:
+        match:
+          expr: R.attr.team == P.attr.team
+    - actions: ["read"]
+      effect: EFFECT_ALLOW
+      roles: ["role_b"]
+      condition:
+        match:
+          expr: R.attr.owner == P.id
+    - actions: ["read"]
+      effect: EFFECT_DENY
+      roles: ["role_b"]
+      condition:
+        match:
+          expr: R.attr.archived

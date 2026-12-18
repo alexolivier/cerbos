@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../.jsonschema/QueryPlannerTestSuite.schema.json
+---
+description: A conditional DENY only restricts its own role under each scope permissions mode
+
+config:
+  lenientScopeSearch:
+    - false
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+
+principal:
+  id: u1
+  policyVersion: default
+  roles:
+    - role_a
+    - role_b
+  attr:
+    team: t1
+
+tests:
+  - resource:
+      kind: role_scoped_deny_consent
+      scope: consent
+      policyVersion: default
+    action: read
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.team
+                    - value: t1
+              - expression:
+                  operator: not
+                  operands:
+                    - expression:
+                        operator: or
+                        operands:
+                          - expression:
+                              operator: not
+                              operands:
+                                - expression:
+                                    operator: eq
+                                    operands:
+                                      - variable: request.resource.attr.owner
+                                      - value: u1
+                          - variable: request.resource.attr.archived
+      matchedScopes:
+        read: ""
+
+  - resource:
+      kind: role_scoped_deny_override
+      scope: override
+      policyVersion: default
+    action: read
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.team
+                    - value: t1
+              - expression:
+                  operator: and
+                  operands:
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.owner
+                          - value: u1
+                    - expression:
+                        operator: not
+                        operands:
+                          - expression:
+                              operator: or
+                              operands:
+                                - variable: request.resource.attr.archived
+                                - expression:
+                                    operator: not
+                                    operands:
+                                      - expression:
+                                          operator: eq
+                                          operands:
+                                            - variable: request.resource.attr.owner
+                                            - value: u1
+      matchedScopes:
+        read: ""

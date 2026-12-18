@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=../../.jsonschema/QueryPlannerTestSuite.schema.json
+---
+description: A conditional DENY only restricts the role it applies to, matching CheckResources
+
+config:
+  lenientScopeSearch:
+    - false
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+
+principal:
+  id: u1
+  policyVersion: default
+  roles:
+    - role_a
+    - role_b
+  attr:
+    team: t1
+
+tests:
+  - resource:
+      kind: role_scoped_deny
+      scope: child
+      policyVersion: default
+    action: read
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.team
+                    - value: t1
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.owner
+                    - value: u1
+      matchedScopes:
+        read: ""
+
+  - resource:
+      kind: role_scoped_deny_flat
+      policyVersion: default
+    action: view
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          variable: request.resource.attr.public
+      matchedScopes:
+        view: ""
+
+  - resource:
+      kind: role_scoped_deny_flat
+      policyVersion: default
+    action: edit
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: and
+                  operands:
+                    - variable: request.resource.attr.public
+                    - expression:
+                        operator: not
+                        operands:
+                          - variable: request.resource.attr.locked
+              - expression:
+                  operator: eq
+                  operands:
+                    - variable: request.resource.attr.owner
+                    - value: u1
+      matchedScopes:
+        edit: ""
+
+  - resource:
+      kind: role_scoped_deny_flat
+      policyVersion: default
+    action: delete
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: or
+            operands:
+              - expression:
+                  operator: and
+                  operands:
+                    - variable: request.resource.attr.public
+                    - expression:
+                        operator: not
+                        operands:
+                          - variable: request.resource.attr.locked
+              - expression:
+                  operator: and
+                  operands:
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.owner
+                          - value: u1
+                    - expression:
+                        operator: not
+                        operands:
+                          - variable: request.resource.attr.locked
+      matchedScopes:
+        delete: ""

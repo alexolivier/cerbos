@@ -1,0 +1,207 @@
+# yaml-language-server: $schema=../.jsonschema/EngineTestCase.schema.json
+---
+description: "A conditional DENY for one role does not cancel an ALLOW from another role"
+
+config:
+  lenientScopeSearch:
+    - false
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+    - true
+
+inputs: &inputs
+  - requestId: child_team_match
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny
+      scope: child
+      id: d1
+      attr:
+        team: "t1"
+        owner: "someone_else"
+  - requestId: child_owner_match
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny
+      scope: child
+      id: d2
+      attr:
+        team: "t2"
+        owner: "u1"
+  - requestId: child_no_match
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny
+      scope: child
+      id: d3
+      attr:
+        team: "t2"
+        owner: "someone_else"
+  - requestId: flat_public_secret_locked
+    actions:
+      - view
+      - edit
+      - delete
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_flat
+      id: r1
+      attr:
+        public: true
+        secret: true
+        locked: true
+        owner: "someone_else"
+  - requestId: flat_owner_secret
+    actions:
+      - view
+      - edit
+      - delete
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_flat
+      id: r2
+      attr:
+        public: false
+        secret: true
+        locked: false
+        owner: "u1"
+  - requestId: flat_public_locked_owner
+    actions:
+      - view
+      - edit
+      - delete
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_flat
+      id: r3
+      attr:
+        public: true
+        secret: false
+        locked: true
+        owner: "u1"
+
+wantOutputs: &outputs
+  - requestId: child_team_match
+    resourceId: d1
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny.vdefault/child
+        scope: child
+  - requestId: child_owner_match
+    resourceId: d2
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny.vdefault/child
+        scope: child
+  - requestId: child_no_match
+    resourceId: d3
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny.vdefault/child
+  - requestId: flat_public_secret_locked
+    resourceId: r1
+    actions:
+      view:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_flat.vdefault
+      edit:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_flat.vdefault
+      delete:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_flat.vdefault
+  - requestId: flat_owner_secret
+    resourceId: r2
+    actions:
+      view:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_flat.vdefault
+      edit:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_flat.vdefault
+      delete:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_flat.vdefault
+  - requestId: flat_public_locked_owner
+    resourceId: r3
+    actions:
+      view:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_flat.vdefault
+      edit:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_flat.vdefault
+      delete:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_flat.vdefault
+
+wantDecisionLogs:
+  - checkResources:
+      inputs: *inputs
+      outputs: *outputs
+    auditTrail:
+      effectivePolicies:
+        resource.role_scoped_deny.vdefault:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_28.yaml
+        resource.role_scoped_deny.vdefault/child:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_28_child.yaml
+        resource.role_scoped_deny_flat.vdefault:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_29.yaml
+    policySource:
+      disk: {}

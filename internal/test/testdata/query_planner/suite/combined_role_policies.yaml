@@ -12,7 +12,6 @@ config:
     - ENFORCEMENT_REJECT
   strictEvaluation:
     - false
-    - true
 
 principal:
   id: user123

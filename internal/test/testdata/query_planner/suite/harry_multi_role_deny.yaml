@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../.jsonschema/QueryPlannerTestSuite.schema.json
+---
+description: Harry with a conditional DENY for one role and a conditional ALLOW for another
+
+config:
+  lenientScopeSearch:
+    - false
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+
+principal:
+  id: harry
+  policyVersion: default
+  roles:
+    - employee
+    - ex_intern
+    - user
+  attr:
+    teams:
+      team1: employee
+      team2: user
+    account_id: abc123
+
+tests:
+  - resource:
+      kind: leave_request
+      policyVersion: default
+    action: multi-role-test-conditional-allow-deny
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: eq
+            operands:
+              - variable: request.resource.attr.owner
+              - value: harry
+      matchedScopes:
+        multi-role-test-conditional-allow-deny: ""

@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../../../schema/jsonschema/cerbos/policy/v1/Policy.schema.json
+---
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: "default"
+  resource: "role_scoped_deny_flat"
+  rules:
+    - actions: ["view", "edit", "delete"]
+      effect: EFFECT_ALLOW
+      roles: ["role_a"]
+      condition:
+        match:
+          expr: R.attr.public
+    - actions: ["edit", "delete"]
+      effect: EFFECT_ALLOW
+      roles: ["role_b"]
+      condition:
+        match:
+          expr: R.attr.owner == P.id
+    - actions: ["view"]
+      effect: EFFECT_DENY
+      roles: ["role_b"]
+      condition:
+        match:
+          expr: R.attr.secret
+    - actions: ["edit"]
+      effect: EFFECT_DENY
+      roles: ["role_a"]
+      condition:
+        match:
+          expr: R.attr.locked
+    - actions: ["delete"]
+      effect: EFFECT_DENY
+      roles: ["*"]
+      condition:
+        match:
+          expr: R.attr.locked

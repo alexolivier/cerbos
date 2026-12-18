@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../../../../../schema/jsonschema/cerbos/policy/v1/Policy.schema.json
+---
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: "default"
+  resource: "role_scoped_deny"
+  rules:
+    - actions: ["*"]
+      effect: EFFECT_DENY
+      roles: ["*"]

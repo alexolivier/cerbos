@@ -194,6 +194,8 @@ func (rt *RuleTable) planAction(ctx context.Context, p *planRequest, action stri
 policyTypesLoop:
 	for _, pt := range []policyv1.Kind{policyv1.Kind_KIND_RESOURCE, policyv1.Kind_KIND_PRINCIPAL} {
 		var policyTypeAllowNode, policyTypeDenyNode *planner.QpN
+		var strictDenyGuards []*planner.QpN
+		var roleBranches int
 
 		var scopes []string
 		if pt == policyv1.Kind_KIND_PRINCIPAL {
@@ -228,6 +230,7 @@ policyTypesLoop:
 				var scopeAllowNode *planner.QpN
 				var scopeDenyNode *planner.QpN
 				var scopeDenyRolePolicyNode *planner.QpN
+				var scopeStrictDenies []*planner.QpN
 
 				derivedRolesList := planner.MkDerivedRolesList(nil)
 				if pt == policyv1.Kind_KIND_RESOURCE { //nolint:nestif
@@ -315,6 +318,7 @@ policyTypesLoop:
 						return actionPlan{}, err
 					}
 
+					conditionParts := []*planner.QpN{node}
 					if b.Core.DerivedRoleCondition != nil { //nolint:nestif
 						var variables map[string]celast.Expr
 						if b.Core.DerivedRoleParams != nil {
@@ -335,8 +339,10 @@ policyTypesLoop:
 						}
 
 						if b.Core.Condition == nil {
+							conditionParts = []*planner.QpN{drNode}
 							node = drNode
 						} else {
+							conditionParts = []*planner.QpN{node, drNode}
 							node = planner.MkNodeFromLO(planner.MkAndLogicalOperation([]*planner.QpN{node, drNode}))
 						}
 					}
@@ -350,6 +356,10 @@ policyTypesLoop:
 							continue
 						}
 
+						if p.evalCtx.StrictEvaluation && pt != policyv1.Kind_KIND_PRINCIPAL {
+							scopeStrictDenies = append(scopeStrictDenies, conditionParts...)
+						}
+
 						if b.Core.FromRolePolicy {
 							scopeDenyRolePolicyNode = addNode(scopeDenyRolePolicyNode, node, planner.MkOrNode)
 						} else {
@@ -359,6 +369,13 @@ policyTypesLoop:
 				}
 
 				scopeDenyNode = gateByChildOverrideAllow(childOverrideAllow, scopeDenyNode)
+				// With strict evaluation, Check denies the action if a DENY condition of any role fails to evaluate.
+				for _, n := range scopeStrictDenies {
+					n = gateByChildOverrideAllow(childOverrideAllow, n)
+					if _, isConst := planner.IsNodeConstBool(n); n != nil && !isConst {
+						strictDenyGuards = append(strictDenyGuards, planner.MkOrNode([]*planner.QpN{n, planner.InvertNodeBooleanValue(n)}))
+					}
+				}
 				scopeDenyRolePolicyNode = gateByChildOverrideAllow(childOverrideAllow, scopeDenyRolePolicyNode)
 
 				roleDenyNode = addNode(roleDenyNode, scopeDenyNode, planner.MkOrNode)
@@ -421,9 +438,20 @@ policyTypesLoop:
 				if b, ok := planner.IsNodeConstBool(roleAllowNode); ok && b {
 					policyTypeAllowNode = roleAllowNode
 					policyTypeDenyNode = nil
+					strictDenyGuards = nil
 					// Break out of the roles loop entirely
 					break
 				}
+			}
+
+			// Roles are evaluated independently, so a resource policy DENY only restricts this role's ALLOW.
+			if roleDenyNode != nil && pt != policyv1.Kind_KIND_PRINCIPAL {
+				if roleAllowNode == nil {
+					roleAllowNode = planner.MkFalseNode()
+				} else {
+					roleAllowNode = planner.MkAndNode([]*planner.QpN{planner.InvertNodeBooleanValue(roleDenyNode), roleAllowNode})
+				}
+				roleDenyNode = nil
 			}
 
 			// If there is a role policy restriction for this specific role, we must apply it here.
@@ -435,8 +463,15 @@ policyTypesLoop:
 				})
 			}
 
+			if roleAllowNode != nil {
+				roleBranches++
+			}
 			policyTypeAllowNode = addNode(policyTypeAllowNode, roleAllowNode, planner.MkOrNode)
 			policyTypeDenyNode = addNode(policyTypeDenyNode, roleDenyNode, planner.MkOrNode)
+		}
+
+		if len(strictDenyGuards) > 0 && roleBranches > 1 && policyTypeAllowNode != nil {
+			policyTypeAllowNode = planner.MkAndNode(append(strictDenyGuards, policyTypeAllowNode))
 		}
 
 		if policyTypeAllowNode != nil {

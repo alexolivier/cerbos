@@ -1,0 +1,239 @@
+# yaml-language-server: $schema=../.jsonschema/EngineTestCase.schema.json
+---
+description: "Conditional DENY for one role under each scope permissions mode, resolved with lenient scope search"
+
+config:
+  lenientScopeSearch:
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - false
+    - true
+
+inputs: &inputs
+  - requestId: consent_team_archived
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_consent
+      scope: consent.missing
+      id: consent1
+      attr:
+        team: "t1"
+        owner: "x"
+        archived: true
+  - requestId: consent_owner
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_consent
+      scope: consent.missing
+      id: consent2
+      attr:
+        team: "t2"
+        owner: "u1"
+        archived: false
+  - requestId: consent_owner_archived
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_consent
+      scope: consent.missing
+      id: consent3
+      attr:
+        team: "t2"
+        owner: "u1"
+        archived: true
+  - requestId: consent_none
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_consent
+      scope: consent.missing
+      id: consent4
+      attr:
+        team: "t2"
+        owner: "x"
+        archived: false
+  - requestId: override_team_archived
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_override
+      scope: override.missing
+      id: override1
+      attr:
+        team: "t1"
+        owner: "x"
+        archived: true
+  - requestId: override_owner
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_override
+      scope: override.missing
+      id: override2
+      attr:
+        team: "t2"
+        owner: "u1"
+        archived: false
+  - requestId: override_owner_archived
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_override
+      scope: override.missing
+      id: override3
+      attr:
+        team: "t2"
+        owner: "u1"
+        archived: true
+  - requestId: override_none
+    actions:
+      - read
+    principal:
+      id: u1
+      roles:
+        - role_a
+        - role_b
+      attr:
+        team: t1
+    resource:
+      kind: role_scoped_deny_override
+      scope: override.missing
+      id: override4
+      attr:
+        team: "t2"
+        owner: "x"
+        archived: false
+
+wantOutputs: &outputs
+  - requestId: consent_team_archived
+    resourceId: consent1
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_consent.vdefault/consent
+  - requestId: consent_owner
+    resourceId: consent2
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_consent.vdefault/consent
+  - requestId: consent_owner_archived
+    resourceId: consent3
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_consent.vdefault/consent
+        scope: consent
+  - requestId: consent_none
+    resourceId: consent4
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_consent.vdefault/consent
+        scope: consent
+  - requestId: override_team_archived
+    resourceId: override1
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_override.vdefault/override
+        scope: override
+  - requestId: override_owner
+    resourceId: override2
+    actions:
+      read:
+        effect: EFFECT_ALLOW
+        policy: resource.role_scoped_deny_override.vdefault/override
+        scope: override
+  - requestId: override_owner_archived
+    resourceId: override3
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_override.vdefault/override
+  - requestId: override_none
+    resourceId: override4
+    actions:
+      read:
+        effect: EFFECT_DENY
+        policy: resource.role_scoped_deny_override.vdefault/override
+
+wantDecisionLogs:
+  - checkResources:
+      inputs: *inputs
+      outputs: *outputs
+    auditTrail:
+      effectivePolicies:
+        resource.role_scoped_deny_consent.vdefault:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_30.yaml
+        resource.role_scoped_deny_consent.vdefault/consent:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_30_child.yaml
+        resource.role_scoped_deny_override.vdefault:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_31.yaml
+        resource.role_scoped_deny_override.vdefault/override:
+          attributes:
+            driver: disk
+            source: resource_policies/policy_31_child.yaml
+    policySource:
+      disk: {}

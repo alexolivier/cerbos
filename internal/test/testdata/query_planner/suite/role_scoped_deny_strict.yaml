@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=../../.jsonschema/QueryPlannerTestSuite.schema.json
+---
+description: With strict evaluation, a DENY condition that fails to evaluate for any role denies the action, matching CheckResources
+
+config:
+  lenientScopeSearch:
+    - false
+    - true
+  schemaEnforcement:
+    - ENFORCEMENT_NONE
+    - ENFORCEMENT_WARN
+    - ENFORCEMENT_REJECT
+  strictEvaluation:
+    - true
+
+principal:
+  id: u1
+  policyVersion: default
+  roles:
+    - role_a
+    - role_b
+  attr:
+    team: t1
+
+tests:
+  - resource:
+      kind: role_scoped_deny
+      scope: child
+      policyVersion: default
+    action: read
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: and
+            operands:
+              - expression:
+                  operator: or
+                  operands:
+                    - expression:
+                        operator: not
+                        operands:
+                          - expression:
+                              operator: eq
+                              operands:
+                                - variable: request.resource.attr.team
+                                - value: t1
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.team
+                          - value: t1
+              - expression:
+                  operator: or
+                  operands:
+                    - expression:
+                        operator: not
+                        operands:
+                          - expression:
+                              operator: eq
+                              operands:
+                                - variable: request.resource.attr.owner
+                                - value: u1
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.owner
+                          - value: u1
+              - expression:
+                  operator: or
+                  operands:
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.team
+                          - value: t1
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.owner
+                          - value: u1
+      matchedScopes:
+        read: ""
+
+  - resource:
+      kind: role_scoped_deny_flat
+      policyVersion: default
+    action: view
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: and
+            operands:
+              - expression:
+                  operator: or
+                  operands:
+                    - variable: request.resource.attr.secret
+                    - expression:
+                        operator: not
+                        operands:
+                          - variable: request.resource.attr.secret
+              - variable: request.resource.attr.public
+      matchedScopes:
+        view: ""
+
+  - resource:
+      kind: role_scoped_deny_flat
+      policyVersion: default
+    action: edit
+    want:
+      filter:
+        kind: KIND_CONDITIONAL
+        condition:
+          expression:
+            operator: and
+            operands:
+              - expression:
+                  operator: or
+                  operands:
+                    - variable: request.resource.attr.locked
+                    - expression:
+                        operator: not
+                        operands:
+                          - variable: request.resource.attr.locked
+              - expression:
+                  operator: or
+                  operands:
+                    - expression:
+                        operator: and
+                        operands:
+                          - expression:
+                              operator: not
+                              operands:
+                                - variable: request.resource.attr.locked
+                          - variable: request.resource.attr.public
+                    - expression:
+                        operator: eq
+                        operands:
+                          - variable: request.resource.attr.owner
+                          - value: u1
+      matchedScopes:
+        edit: ""
